@@ -24,6 +24,7 @@ func TestProviders(t *testing.T) {
 		{"openai", "api.openai.com", "/v1/responses", "OPENAI_API_KEY", "Authorization", "Bearer test-key", `{"output":[{"type":"reasoning","content":[]},{"type":"message","content":[{"type":"output_text","text":"confirmed"}]}]}`},
 		{"anthropic", "api.anthropic.com", "/v1/messages", "ANTHROPIC_API_KEY", "x-api-key", "test-key", `{"content":[{"type":"thinking","text":"omit"},{"type":"text","text":"confirmed"}]}`},
 		{"gemini", "generativelanguage.googleapis.com", "/v1beta/models/model-1:generateContent", "GEMINI_API_KEY", "x-goog-api-key", "test-key", `{"candidates":[{"content":{"parts":[{"text":"omit","thought":true},{"text":"confirmed"}]}}]}`},
+		{"deepseek", "api.deepseek.com", "/chat/completions", "DEEPSEEK_API_KEY", "Authorization", "Bearer test-key", `{"choices":[{"finish_reason":"stop","message":{"content":"confirmed","reasoning_content":"omit"}}]}`},
 		{"ollama", "127.0.0.1:11434", "/api/chat", "", "", "", `{"message":{"content":"confirmed"}}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -62,6 +63,9 @@ func TestProviders(t *testing.T) {
 				}
 				if tc.name == "openai" && !strings.Contains(string(data), `"store": false`) {
 					t.Fatal("store should be false")
+				}
+				if tc.name == "deepseek" && (!strings.Contains(string(data), `"thinking"`) || !strings.Contains(string(data), `"disabled"`) || !strings.Contains(string(data), `"max_tokens": 2048`)) {
+					t.Fatal("deepseek payload should disable thinking and cap max_tokens")
 				}
 				return httpReply(200, tc.reply), nil
 			})
@@ -121,6 +125,7 @@ func TestProviderHTTPStatusHints(t *testing.T) {
 		{"openai", "OPENAI_API_KEY"},
 		{"anthropic", "ANTHROPIC_API_KEY"},
 		{"gemini", "GEMINI_API_KEY"},
+		{"deepseek", "DEEPSEEK_API_KEY"},
 		{"ollama", ""},
 	} {
 		t.Run(p.name, func(t *testing.T) {
@@ -255,5 +260,30 @@ func TestOpenAIIncompleteResponse(t *testing.T) {
 	}))
 	if calls != 1 || err != nil || text != "ollama answer" {
 		t.Fatalf("ollama: calls=%d text=%q err=%v", calls, text, err)
+	}
+}
+
+func TestDeepSeekIncompleteAndReasoningOnly(t *testing.T) {
+	req, err := Prepare("deepseek", "deepseek-flash", kubemask.Example{Mismatch: "fictional input", Control: "fictional control"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lookup := func(string) string { return "private-key" }
+	for _, tc := range []struct{ name, body, wantErr string }{
+		{"length with partial content", `{"choices":[{"finish_reason":"length","message":{"content":"private-partial"}}]}`, "provider returned an incomplete response: output token limit reached"},
+		{"length with empty content", `{"choices":[{"finish_reason":"length","message":{"content":""}}]}`, "provider returned an incomplete response: output token limit reached"},
+		{"reasoning only", `{"choices":[{"finish_reason":"stop","message":{"content":"","reasoning_content":"private-reasoning"}}]}`, "provider returned no usable text"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			text, err := req.Send(context.Background(), lookup, roundTrip(func(*http.Request) (*http.Response, error) {
+				return httpReply(http.StatusOK, tc.body), nil
+			}))
+			if err == nil || text != "" || err.Error() != tc.wantErr {
+				t.Fatalf("got text=%q err=%v, want err=%q", text, err, tc.wantErr)
+			}
+		})
+	}
+	if _, err := Prepare("deepseek", "", kubemask.Example{}); err == nil {
+		t.Fatal("deepseek without --model accepted")
 	}
 }

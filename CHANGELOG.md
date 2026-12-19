@@ -6,6 +6,7 @@
 
 ### Added
 
+- Send the fictional comparison to DeepSeek with `ask --provider deepseek --model deepseek-flash`, previewing the exact request before `--send` reads `DEEPSEEK_API_KEY`. Thinking is disabled, any reasoning content is discarded, and a reply cut off by the output limit fails instead of printing partial text. [#60](https://github.com/wonderg/kubemask/issues/60)
 - [Try the offline kubectl plugin](docs/kubectl-plugin.md) with the existing binary and compare file and stdin output. [#116](https://github.com/wonderg/kubemask/issues/116)
 - Run `kubemask <command> --help` for `ask`, `chat`, `decode`, `inspect` or `reproduce` to try an offline example with `examples/input.yaml`. [#31](https://github.com/wonderg/kubemask/issues/31)
 - Run `kubemask version` to see the source revision and whether the checkout had local changes at build time, when the build includes this information. [#103](https://github.com/wonderg/kubemask/issues/103)

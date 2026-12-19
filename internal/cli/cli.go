@@ -61,7 +61,7 @@ request after confirmation. Add --yes to skip confirmation.`,
 		Example: "  kubemask ask examples/input.yaml",
 		Args:    cobra.MaximumNArgs(1),
 	}
-	ask.Flags().StringVar(&name, "provider", "demo", "demo, codex, claude, openai, anthropic, gemini or ollama")
+	ask.Flags().StringVar(&name, "provider", "demo", "demo, codex, claude, openai, anthropic, gemini, deepseek or ollama")
 	ask.Flags().StringVar(&model, "model", "", "provider model ID (optional for codex and claude)")
 	ask.Flags().BoolVar(&send, "send", false, "preview and confirm sending the fictional examples")
 	ask.Flags().BoolVar(&yes, "yes", false, "with --send, skip interactive confirmation")

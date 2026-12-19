@@ -64,12 +64,16 @@ func (p Prompt) Prepare(name, model string) (Request, error) {
 	case "ollama":
 		r.endpoint = "http://127.0.0.1:11434/api/chat"
 		payload = map[string]any{"model": model, "stream": false, "messages": messages, "options": map[string]int{"num_predict": 1024}}
+	case "deepseek":
+		r.endpoint = "https://api.deepseek.com/chat/completions"
+		r.credential = "DEEPSEEK_API_KEY"
+		payload = map[string]any{"model": model, "messages": messages, "stream": false, "max_tokens": 2048, "thinking": map[string]string{"type": "disabled"}}
 	case "gemini":
 		r.endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent"
 		r.credential = "GEMINI_API_KEY"
 		payload = map[string]any{"contents": []any{map[string]any{"role": "user", "parts": []any{map[string]string{"text": text}}}}}
 	default:
-		return Request{}, errors.New("unknown provider: use demo, codex, claude, openai, anthropic, gemini or ollama")
+		return Request{}, errors.New("unknown provider: use demo, codex, claude, openai, anthropic, gemini, deepseek or ollama")
 	}
 	body, err := json.MarshalIndent(payload, "", "  ")
 	if err != nil {
@@ -111,7 +115,7 @@ func (r Request) SendWithUsage(ctx context.Context, getenv func(string) string, 
 			return "", fmt.Errorf("set %s to use this provider", r.credential)
 		}
 		switch r.name {
-		case "openai":
+		case "openai", "deepseek":
 			req.Header.Set("Authorization", "Bearer "+key)
 		case "anthropic":
 			req.Header.Set("x-api-key", key)
@@ -164,7 +168,11 @@ type reply struct {
 	Content    []block
 	Candidates []struct{ Content struct{ Parts []block } }
 	Message    struct{ Content string }
-	Error      json.RawMessage
+	Choices    []struct {
+		FinishReason string `json:"finish_reason"`
+		Message      struct{ Content string }
+	}
+	Error json.RawMessage
 }
 
 func parse(name string, data []byte) (string, error) {
@@ -194,6 +202,15 @@ func parse(name string, data []byte) (string, error) {
 		appendText(response.Content, "text")
 	case "ollama":
 		lines = append(lines, response.Message.Content)
+	case "deepseek":
+		// Only message content is the answer. Any reasoning_content the
+		// provider still returns is discarded, never shown or echoed.
+		if len(response.Choices) > 0 {
+			if response.Choices[0].FinishReason == "length" {
+				return "", errors.New("provider returned an incomplete response: output token limit reached")
+			}
+			lines = append(lines, response.Choices[0].Message.Content)
+		}
 	case "gemini":
 		if len(response.Candidates) > 0 {
 			appendText(response.Candidates[0].Content.Parts, "")

@@ -42,7 +42,9 @@ func counters(name string, data []byte) Usage {
 	var r struct {
 		Usage struct {
 			Usage
-			InputDetails *struct {
+			PromptTokens     *int64 `json:"prompt_tokens"`
+			CompletionTokens *int64 `json:"completion_tokens"`
+			InputDetails     *struct {
 				Cached *int64 `json:"cached_tokens"`
 			} `json:"input_tokens_details"`
 			OutputDetails *struct {
@@ -57,6 +59,10 @@ func counters(name string, data []byte) Usage {
 		return Usage{}
 	}
 	switch name {
+	case "deepseek":
+		// DeepSeek names its counters prompt/completion/total. Map them
+		// explicitly and keep any missing count unavailable.
+		return Usage{Input: r.Usage.PromptTokens, Output: r.Usage.CompletionTokens, Total: r.Usage.Total}
 	case "ollama":
 		return Usage{Input: r.Prompt, Output: r.Eval}
 	case "gemini":

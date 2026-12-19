@@ -194,7 +194,7 @@ Before export, KubeMask reconstructs the mismatch and the matching control from 
 
 Local estimates depend on letters, digits, spaces and punctuation. Actual usage varies with the model's tokenizer, client instructions, chat history and request metadata. **The token limit cannot cap your bill.** For browser chats, KubeMask can only estimate token counts.
 
-With `ask --send --usage`, KubeMask also prints token counts from OpenAI, Anthropic, Gemini, Ollama, Codex or Claude Code when available. It requests structured output from the CLI clients. If the provider omits usage, KubeMask prints `unavailable`. Cache and reasoning counts can overlap other totals. KubeMask keeps no spending history and does not calculate prices.
+With `ask --send --usage`, KubeMask also prints token counts from OpenAI, Anthropic, Gemini, DeepSeek, Ollama, Codex or Claude Code when available. It requests structured output from the CLI clients. If the provider omits usage, KubeMask prints `unavailable`. Cache and reasoning counts can overlap other totals. KubeMask keeps no spending history and does not calculate prices.
 
 ## Use your Codex or Claude Code login
 
@@ -236,8 +236,16 @@ If Ollama runs locally with that model installed, add `--send`. Review the new r
 | `openai` | [Responses](https://developers.openai.com/api/reference/resources/responses/methods/create) with `store: false` | `OPENAI_API_KEY` |
 | `anthropic` | [Messages](https://platform.claude.com/docs/en/api/messages/create) | `ANTHROPIC_API_KEY` |
 | `gemini` | [Generate content](https://ai.google.dev/gemini-api/docs/generate-content/text-generation) | `GEMINI_API_KEY` |
+| `deepseek` | [Chat completion](https://api-docs.deepseek.com/api/create-chat-completion/) with thinking disabled | `DEEPSEEK_API_KEY` |
 
-For a direct OpenAI, Anthropic or Gemini request, set the corresponding environment variable. Supply a model ID available to your account. KubeMask sends the model ID as supplied. Normal API charges and provider data policies may apply.
+For a direct OpenAI, Anthropic, Gemini or DeepSeek request, set the corresponding environment variable. For DeepSeek, preview first, then send:
+
+```sh
+./kubemask ask examples/input.yaml --provider deepseek --model deepseek-flash
+./kubemask ask examples/input.yaml --provider deepseek --model deepseek-flash --send
+```
+
+`deepseek-v4-pro` is another model ID you can supply with `--model`. Supply a model ID available to your account. KubeMask sends the model ID as supplied. Normal API charges and provider data policies may apply.
 
 The `openai` and `anthropic` APIs use separate credentials from the `codex` and `claude` CLI clients. If you use Ollama, check where your server processes the selected model.
 
